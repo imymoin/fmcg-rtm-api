@@ -6,8 +6,10 @@ from app.api.routes import router
 from app.config import Settings
 from app.db import Database
 from app.errors import DomainError
+from app.domain.geo import GeofenceValidator
 from app.services.beat_planner import BeatPlannerService
 from app.services.clock import BusinessClock
+from app.services.visit_service import VisitService
 
 
 def error_response(status: int, code: str, message: str) -> JSONResponse:
@@ -21,6 +23,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app = FastAPI(title="FMCG Route-to-Market API")
     app.state.beat_planner = BeatPlannerService(database, clock)
+    app.state.visit_service = VisitService(database, clock, GeofenceValidator(500.0))
     app.include_router(router)
 
     @app.exception_handler(DomainError)

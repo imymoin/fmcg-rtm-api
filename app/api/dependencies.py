@@ -1,7 +1,12 @@
 from fastapi import Request
 
 from app.services.beat_planner import BeatPlannerService
+from app.services.visit_service import VisitService
 
 
 def beat_planner(request: Request) -> BeatPlannerService:
     return request.app.state.beat_planner
+
+
+def visit_service(request: Request) -> VisitService:
+    return request.app.state.visit_service

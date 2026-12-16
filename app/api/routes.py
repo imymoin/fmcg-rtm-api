@@ -3,11 +3,12 @@ import datetime as dt
 
 from fastapi import APIRouter, Depends, Query
 
-from app.api.dependencies import beat_planner
+from app.api.dependencies import beat_planner, visit_service
 from app.domain.geo import Coordinate
 from app.errors import DomainError
-from app.schemas import BeatPlanResponse
+from app.schemas import BeatPlanResponse, CheckInRequest, VisitResponse
 from app.services.beat_planner import BeatPlannerService
+from app.services.visit_service import VisitService
 
 router = APIRouter(prefix="/api/v1")
 
@@ -24,3 +25,8 @@ def get_beat_plan(
         raise DomainError("VALIDATION_ERROR", "Provide both lat and lng, or neither.")
     origin = Coordinate(lat, lng) if lat is not None else None
     return service.get_plan(rep_id, date, origin)
+
+
+@router.post("/visits/check-in", status_code=201, response_model=VisitResponse)
+def check_in(body: CheckInRequest, service: VisitService = Depends(visit_service)):
+    return service.check_in(body)
