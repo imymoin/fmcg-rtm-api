@@ -21,11 +21,10 @@ class ProductRepository:
         ).fetchall()
         return {row["sku_code"]: Product(**row) for row in rows}
 
-    def list_for_distributor(self, distributor_id: str) -> list[Product]:
+    def list_catalog(self) -> list[Product]:
         rows = self._conn.execute(
             """SELECT sku_code, name, unit_price, stock_qty FROM products
-               WHERE distributor_id = %s ORDER BY sku_code""",
-            (distributor_id,),
+               ORDER BY sku_code"""
         ).fetchall()
         return [Product(**row) for row in rows]
 

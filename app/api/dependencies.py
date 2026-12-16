@@ -1,6 +1,7 @@
 from fastapi import Request
 
 from app.services.beat_planner import BeatPlannerService
+from app.services.note_parser import NoteParserService
 from app.services.order_service import OrderService
 from app.services.visit_service import VisitService
 
@@ -15,3 +16,7 @@ def visit_service(request: Request) -> VisitService:
 
 def order_service(request: Request) -> OrderService:
     return request.app.state.order_service
+
+
+def note_parser(request: Request) -> NoteParserService:
+    return request.app.state.note_parser

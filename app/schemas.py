@@ -75,3 +75,19 @@ class OrderResponse(BaseModel):
     total_amount: float
     created_at: dt.datetime
     items: list[OrderItemOut]
+
+
+class ParseNoteRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    note: str = Field(min_length=1, max_length=2000)
+
+
+class ParsedItem(BaseModel):
+    sku_code: str
+    qty: int
+
+
+class ParsedNoteResponse(BaseModel):
+    items: list[ParsedItem]
+    unmatched: list[str]

@@ -3,7 +3,7 @@ import datetime as dt
 
 from fastapi import APIRouter, Depends, Query
 
-from app.api.dependencies import beat_planner, order_service, visit_service
+from app.api.dependencies import beat_planner, note_parser, order_service, visit_service
 from app.domain.geo import Coordinate
 from app.errors import DomainError
 from app.schemas import (
@@ -11,9 +11,12 @@ from app.schemas import (
     CheckInRequest,
     OrderRequest,
     OrderResponse,
+    ParsedNoteResponse,
+    ParseNoteRequest,
     VisitResponse,
 )
 from app.services.beat_planner import BeatPlannerService
+from app.services.note_parser import NoteParserService
 from app.services.order_service import OrderService
 from app.services.visit_service import VisitService
 
@@ -42,3 +45,8 @@ def check_in(body: CheckInRequest, service: VisitService = Depends(visit_service
 @router.post("/orders", status_code=201, response_model=OrderResponse)
 def create_order(body: OrderRequest, service: OrderService = Depends(order_service)):
     return service.place_order(body)
+
+
+@router.post("/orders/parse-note", response_model=ParsedNoteResponse)
+def parse_note(body: ParseNoteRequest, service: NoteParserService = Depends(note_parser)):
+    return service.parse(body.note)
