@@ -20,7 +20,7 @@ def test_check_in_out_of_range_is_rejected(client, query):
 def test_visit_shows_in_beat_plan(client, query):
     client.post("/api/v1/visits/check-in", json=BODY)
     # pin the visit to a known Monday so the assertion runs on any weekday
-    query("UPDATE visits SET checked_in_at = '2026-12-14 10:00+05:30' RETURNING id")
+    query("UPDATE visits SET checked_in_at = '2026-12-14 04:30:00'")  # 10:00 IST in UTC
 
     plan = client.get("/api/v1/reps/rep_1/beat-plan", params={"date": "2026-12-14"}).json()
 

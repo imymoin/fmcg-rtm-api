@@ -2,7 +2,7 @@ import os
 from dataclasses import dataclass
 from zoneinfo import ZoneInfo
 
-DEFAULT_DATABASE_URL = "postgresql://rtm:rtm@localhost:5432/rtm"
+DEFAULT_DATABASE_URL = "mysql://rtm:rtm@127.0.0.1:3306/rtm"
 
 
 @dataclass(frozen=True)

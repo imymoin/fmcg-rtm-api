@@ -57,7 +57,7 @@ def test_order_exactly_at_credit_limit_is_allowed(client, checked_in):
 
 
 def test_order_requires_check_in_today(client, checked_in, query):
-    query("UPDATE visits SET checked_in_at = checked_in_at - interval '1 day' RETURNING id")
+    query("UPDATE visits SET checked_in_at = checked_in_at - interval 1 day")
 
     response = client.post("/api/v1/orders", json=order(("SKU-TEA-500G", 1)))
 

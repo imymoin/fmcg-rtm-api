@@ -1,12 +1,12 @@
 # FMCG Route-to-Market API
 
 REST API for a field sales rep's day: beat plan, geofenced store check-in and transactional order capture.
-Python 3.11+ · FastAPI · PostgreSQL 16 · psycopg 3 (plain SQL, no ORM).
+Python 3.11+ · FastAPI · MySQL 8 · PyMySQL (plain SQL, no ORM).
 
 ## Setup and run
 
 ```bash
-docker compose up -d --wait                 # PostgreSQL on :5432
+docker compose up -d --wait                 # MySQL on :3306
 python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 python seed.py                              # schema + demo data (resets existing data)
@@ -15,7 +15,16 @@ pytest                                      # uses a separate rtm_test database,
 ```
 
 On Windows activate with `.venv\Scripts\activate`. Without Docker, point `DATABASE_URL` and
-`TEST_DATABASE_URL` at your own PostgreSQL (the user needs `CREATEDB`). Variables are listed in
+`TEST_DATABASE_URL` at your own MySQL 8 after running this as `root`:
+
+```sql
+CREATE DATABASE rtm;
+CREATE USER 'rtm'@'localhost' IDENTIFIED BY 'rtm';
+GRANT ALL PRIVILEGES ON rtm.* TO 'rtm'@'localhost';
+GRANT ALL PRIVILEGES ON rtm_test.* TO 'rtm'@'localhost';
+```
+
+Variables are listed in
 `.env.example`; export them in your shell (the app does not load `.env` files).
 
 ## Architecture
@@ -39,22 +48,23 @@ Build order (see `git log`): schema → seed → beat plan → check-in → orde
 ## Key decisions
 
 **Atomic orders.** `OrderService.place_order` runs inside one `conn.transaction()` (`BEGIN` … `COMMIT`,
-`ROLLBACK` on any exception). Connections use `autocommit=True`, so no transaction is implicit.
+`ROLLBACK` on any exception). Connections use `autocommit=True`, so no transaction is implicit, and
+`READ COMMITTED` isolation, so reads after a lock wait see committed data.
 
 **Concurrency.** Checking and then updating is unsafe under parallel requests, so the outlet row and then
 the product rows are locked with `SELECT ... FOR UPDATE`. SKUs are locked in `sku_code` order to avoid
 deadlocks. `CHECK (stock_qty >= 0)` is a second line of defence.
 
-**No N+1.** All SKUs are fetched with one `= ANY(...)` query; items are inserted and stock deducted with
-one `unnest(...)` statement each; `visited_today` for a whole beat is a single query. The query count
+**No N+1.** All SKUs are fetched with one `IN (...)` query; items go in one multi-row `INSERT` and stock is
+deducted with one `UPDATE ... CASE`; `visited_today` for a whole beat is a single query. The query count
 does not grow with the number of items or outlets.
 
 **Money** is `NUMERIC(12,2)` in the database and `Decimal` in Python; it becomes a JSON number only in the response.
 
-**"Today"** is a calendar day in `APP_TIMEZONE` (default `Asia/Kolkata`), not UTC. Timestamps are
-`TIMESTAMPTZ`, filtered by a half-open range so the index is usable.
+**"Today"** is a calendar day in `APP_TIMEZONE` (default `Asia/Kolkata`), not UTC. Timestamps are stored
+as UTC in `DATETIME(6)` and filtered by a half-open range so the index is usable.
 
-**IDs** are text, to match the sample payloads (`rep_1`, `out_1`, `beat_101`).
+**IDs** are strings (binary collation, so they are case-sensitive), to match the sample payloads (`rep_1`, `out_1`, `beat_101`).
 
 **Schema.** One beat per rep per weekday (unique constraint). Products carry `distributor_id`, because
 stock is held at distributor level; `sku_code` is globally unique, as specified.
@@ -93,7 +103,8 @@ FastAPI's default 422 is remapped to 400 for consistency.
 |---|---|
 | FastAPI | Routing, OpenAPI docs; brings Pydantic for request validation |
 | uvicorn | ASGI server |
-| psycopg 3 | PostgreSQL driver; plain SQL keeps locking and transactions explicit |
+| PyMySQL (`[rsa]`) | MySQL driver; plain SQL keeps locking explicit. `rsa` is needed for MySQL 8's default login |
+| tzdata (Windows only) | Windows has no built-in timezone database |
 | pytest | Test runner |
 | httpx | Required by FastAPI's `TestClient` |
 

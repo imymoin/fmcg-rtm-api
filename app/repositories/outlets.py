@@ -1,7 +1,6 @@
 from decimal import Decimal
 
-import psycopg
-
+from app.db import Connection
 from app.domain.models import Beat, Outlet
 
 _OUTLET_SELECT = """
@@ -13,7 +12,7 @@ _OUTLET_SELECT = """
 
 
 class BeatRepository:
-    def __init__(self, conn: psycopg.Connection) -> None:
+    def __init__(self, conn: Connection) -> None:
         self._conn = conn
 
     def find_for_day(self, rep_id: str, day_of_week: str) -> Beat | None:
@@ -25,7 +24,7 @@ class BeatRepository:
 
 
 class OutletRepository:
-    def __init__(self, conn: psycopg.Connection) -> None:
+    def __init__(self, conn: Connection) -> None:
         self._conn = conn
 
     def list_by_beat(self, beat_id: str) -> list[Outlet]:

@@ -5,9 +5,8 @@ Drops existing RTM tables first, so it is safe to re-run but destroys data.
 from decimal import Decimal
 from pathlib import Path
 
-import psycopg
-
 from app.config import Settings
+from app.db import Database
 
 SCHEMA = Path(__file__).parent / "db" / "schema.sql"
 
@@ -46,15 +45,18 @@ TABLES = ("order_items", "orders", "visits", "products", "outlets",
 
 
 def seed(database_url: str) -> None:
-    with psycopg.connect(database_url) as conn:  # one transaction, commits on exit
-        with conn.cursor() as cur:
-            cur.execute(f"DROP TABLE IF EXISTS {', '.join(TABLES)} CASCADE")
-            cur.execute(SCHEMA.read_text())
-            cur.executemany("INSERT INTO distributors VALUES (%s,%s,%s)", DISTRIBUTORS)
-            cur.executemany("INSERT INTO sales_reps VALUES (%s,%s,%s,%s)", SALES_REPS)
-            cur.executemany("INSERT INTO beats VALUES (%s,%s,%s,%s)", BEATS)
-            cur.executemany("INSERT INTO outlets VALUES (%s,%s,%s,%s,%s,%s,%s)", OUTLETS)
-            cur.executemany("INSERT INTO products VALUES (%s,%s,%s,%s,%s,%s)", PRODUCTS)
+    with Database(database_url).connection() as conn:
+        # MySQL commits DDL immediately, so only the inserts are transactional
+        conn.execute(f"DROP TABLE IF EXISTS {', '.join(TABLES)}")
+        for statement in SCHEMA.read_text().split(";"):
+            if statement.strip():
+                conn.execute(statement)
+        with conn.transaction():
+            conn.executemany("INSERT INTO distributors VALUES (%s,%s,%s)", DISTRIBUTORS)
+            conn.executemany("INSERT INTO sales_reps VALUES (%s,%s,%s,%s)", SALES_REPS)
+            conn.executemany("INSERT INTO beats VALUES (%s,%s,%s,%s)", BEATS)
+            conn.executemany("INSERT INTO outlets VALUES (%s,%s,%s,%s,%s,%s,%s)", OUTLETS)
+            conn.executemany("INSERT INTO products VALUES (%s,%s,%s,%s,%s,%s)", PRODUCTS)
 
 
 if __name__ == "__main__":

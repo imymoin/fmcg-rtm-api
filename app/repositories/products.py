@@ -1,10 +1,9 @@
-import psycopg
-
+from app.db import Connection, placeholders
 from app.domain.models import Product
 
 
 class ProductRepository:
-    def __init__(self, conn: psycopg.Connection) -> None:
+    def __init__(self, conn: Connection) -> None:
         self._conn = conn
 
     def lock_by_sku(self, distributor_id: str, sku_codes: list[str]) -> dict[str, Product]:
@@ -13,11 +12,12 @@ class ProductRepository:
         ORDER BY gives every transaction the same lock order, preventing deadlocks.
         """
         rows = self._conn.execute(
-            """SELECT sku_code, name, unit_price, stock_qty FROM products
-               WHERE distributor_id = %s AND sku_code = ANY(%s)
+            f"""SELECT sku_code, name, unit_price, stock_qty
+               FROM products FORCE INDEX (uq_products_sku)
+               WHERE distributor_id = %s AND sku_code IN ({placeholders(sku_codes)})
                ORDER BY sku_code
                FOR UPDATE""",
-            (distributor_id, sku_codes),
+            (distributor_id, *sku_codes),
         ).fetchall()
         return {row["sku_code"]: Product(**row) for row in rows}
 
@@ -29,9 +29,11 @@ class ProductRepository:
         return [Product(**row) for row in rows]
 
     def deduct_stock(self, quantities: dict[str, int]) -> None:
+        cases = " ".join(["WHEN %s THEN %s"] * len(quantities))
+        skus = list(quantities)
         self._conn.execute(
-            """UPDATE products AS p SET stock_qty = p.stock_qty - d.qty
-               FROM unnest(%s::text[], %s::int[]) AS d(sku_code, qty)
-               WHERE p.sku_code = d.sku_code""",
-            (list(quantities), list(quantities.values())),
+            f"""UPDATE products
+               SET stock_qty = stock_qty - CASE sku_code {cases} END
+               WHERE sku_code IN ({placeholders(skus)})""",
+            (*[value for pair in quantities.items() for value in pair], *skus),
         )

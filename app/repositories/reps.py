@@ -1,10 +1,9 @@
-import psycopg
-
+from app.db import Connection
 from app.domain.models import SalesRep
 
 
 class SalesRepRepository:
-    def __init__(self, conn: psycopg.Connection) -> None:
+    def __init__(self, conn: Connection) -> None:
         self._conn = conn
 
     def get(self, rep_id: str) -> SalesRep | None:
