@@ -3,11 +3,18 @@ import datetime as dt
 
 from fastapi import APIRouter, Depends, Query
 
-from app.api.dependencies import beat_planner, visit_service
+from app.api.dependencies import beat_planner, order_service, visit_service
 from app.domain.geo import Coordinate
 from app.errors import DomainError
-from app.schemas import BeatPlanResponse, CheckInRequest, VisitResponse
+from app.schemas import (
+    BeatPlanResponse,
+    CheckInRequest,
+    OrderRequest,
+    OrderResponse,
+    VisitResponse,
+)
 from app.services.beat_planner import BeatPlannerService
+from app.services.order_service import OrderService
 from app.services.visit_service import VisitService
 
 router = APIRouter(prefix="/api/v1")
@@ -30,3 +37,8 @@ def get_beat_plan(
 @router.post("/visits/check-in", status_code=201, response_model=VisitResponse)
 def check_in(body: CheckInRequest, service: VisitService = Depends(visit_service)):
     return service.check_in(body)
+
+
+@router.post("/orders", status_code=201, response_model=OrderResponse)
+def create_order(body: OrderRequest, service: OrderService = Depends(order_service)):
+    return service.place_order(body)
